@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
+import { cardOfferEnds } from "@/lib/cards/load";
 import { cardEarned, cleanPhone, type BusinessCard } from "@/lib/cards/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LOGO_BUCKET } from "@/lib/whatsapp/branding";
@@ -70,7 +71,7 @@ export async function saveCard(form: FormData): Promise<ActionResult> {
           token: old?.token ?? randomBytes(9).toString("base64url"),
           ...c,
           ...paths,
-          earned_at: old?.earned_at ?? (cardEarned(business) ? new Date().toISOString() : null),
+          earned_at: old?.earned_at ?? (cardEarned(business, cardOfferEnds()) ? new Date().toISOString() : null),
           updated_at: new Date().toISOString(),
         },
         { onConflict: "business_id" },

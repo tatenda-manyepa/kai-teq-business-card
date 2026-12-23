@@ -3,6 +3,7 @@
  * version of it shares (page, downloaded picture, saved contact). Free of
  * server code, so it can be tested and used in the browser.
  */
+import { DateTime } from "luxon";
 import { outwardCode } from "@/lib/business-page";
 import { isPaidPlan, isSuspended, TRIAL_DAYS, type BillingFields } from "@/lib/plans";
 import type { Business } from "@/lib/types";
@@ -33,9 +34,30 @@ export const CARD_TOKEN_RE = /^[A-Za-z0-9_-]{12}$/;
 
 export const trialEnds = (b: Pick<BillingFields, "created_at">) => new Date(Date.parse(b.created_at) + TRIAL_DAYS * 86_400_000);
 
-/** Tatenda's rule (23 Dec 2026): they've subscribed, and the 7-day free trial is over. */
-export function cardEarned(b: BillingFields, now = new Date()): boolean {
-  return !isSuspended(b) && isPaidPlan(b.plan) && now >= trialEnds(b);
+/** How long new customers get the card on any plan, counted from the day BoshUp! goes on sale. */
+export const OFFER_MONTHS = 6;
+
+/** The moment the offer closes (midnight UK time), or null while no launch day is set. A date that can't be read counts as not set. */
+export function offerEnds(launchDate: string): Date | null {
+  const launch = DateTime.fromFormat(launchDate, "yyyy-MM-dd", { zone: "Europe/London" });
+  return launch.isValid ? launch.plus({ months: OFFER_MONTHS }).toJSDate() : null;
+}
+
+type CardFields = BillingFields & Pick<Business, "first_subscribed_at">;
+
+/**
+ * Whether the business's plan comes with a card. Every paid plan for those who
+ * first subscribed before the offer closed; Pro and Growth for everyone else.
+ */
+export function cardIncluded(b: CardFields, ends: Date | null, now = new Date()): boolean {
+  if (!isPaidPlan(b.plan)) return false;
+  if (b.plan !== "starter" || !ends) return true;
+  return (b.first_subscribed_at ? new Date(b.first_subscribed_at) : now) < ends;
+}
+
+/** Tatenda's rule (23 Dec 2026): their plan includes the card, and the 7-day free trial is over. */
+export function cardEarned(b: CardFields, ends: Date | null, now = new Date()): boolean {
+  return !isSuspended(b) && cardIncluded(b, ends, now) && now >= trialEnds(b);
 }
 
 /** Up to two letters for a card without a picture: "Sam Hartley" → "SH". */

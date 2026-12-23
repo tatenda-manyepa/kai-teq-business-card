@@ -3,8 +3,8 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import { QrCode } from "@/components/qr-code";
 import { requireOwner } from "@/lib/auth";
-import { cardLink, cardPictures, unlockCard } from "@/lib/cards/load";
-import { cardEarned, startingCard, trialEnds, type BusinessCard } from "@/lib/cards/rules";
+import { cardLink, cardOfferEnds, cardPictures, unlockCard } from "@/lib/cards/load";
+import { cardEarned, cardIncluded, startingCard, trialEnds, type BusinessCard } from "@/lib/cards/rules";
 import { isPaidPlan } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logoUrl } from "@/lib/whatsapp/branding";
@@ -23,8 +23,13 @@ export default async function CardSettings() {
   // Never show an empty form over a card that's really there.
   if (error) throw new Error(`Loading the business card failed: ${error.message}`);
 
-  const earned = card ? await unlockCard(card, b) : cardEarned(b);
+  const offer = cardOfferEnds();
+  const earned = card ? await unlockCard(card, b) : cardEarned(b, offer);
   const subscribed = isPaidPlan(b.plan);
+  const included = cardIncluded(b, offer);
+  // Once the offer has closed, the card comes with Pro and Growth.
+  const offerOpen = !offer || new Date() < offer;
+  const lastDay = offer && DateTime.fromJSDate(offer).minus({ minutes: 1 }).setZone("Europe/London").toFormat("d LLLL yyyy");
   const ends = DateTime.fromJSDate(trialEnds(b)).setZone(b.timezone).toFormat("d LLLL");
   const pictures = card ? cardPictures({ ...card, picture: "photo" }, b) : { main: null, work: null };
   const logo = card ? cardPictures({ ...card, picture: "logo" }, b).main : logoUrl(b);
@@ -47,15 +52,19 @@ export default async function CardSettings() {
         </section>
       ) : (
         <section className="card">
-          <h2 className="h2">Your free digital business card</h2>
+          <h2 className="h2">{offerOpen || included ? "Your free digital business card" : "Your digital business card"}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">
             {earned
               ? "Check your details, add a picture and save. Then you can download it and share it."
-              : subscribed
+              : included
                 ? `Make it now. You can download and share it from ${ends}, when your 7-day free trial is over.`
-                : `Make it now. You can download and share it once you've picked a plan and your 7-day free trial is over (${ends}).`}
+                : subscribed
+                  ? "The business card comes with Pro and Growth. Try it out here, then move up to download and share it."
+                  : offerOpen
+                    ? `Make it now. You can download and share it once you've picked a plan and your 7-day free trial is over (${ends}).${lastDay ? ` Free on every plan if you subscribe by ${lastDay}.` : ""}`
+                    : `Make it now. You can download and share it once you're on Pro or Growth and your 7-day free trial is over (${ends}).`}
           </p>
-          {!earned && !subscribed && <Link href="/app/settings/billing" className="btn-secondary mt-4">See plans</Link>}
+          {!earned && !included && <Link href="/app/settings/billing" className="btn-secondary mt-4">See plans</Link>}
         </section>
       )}
       <CardMaker start={card ?? startingCard(b, { email, whatsapp: wa?.status === "connected" ? wa.display_phone : null })} logo={logo} photo={pictures.main} work={pictures.work} saved={Boolean(card)} />

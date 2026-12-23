@@ -59,7 +59,7 @@ export default async function CardPage({ params }: PageProps<"/c/[token]">) {
           )}
         </CardFace>
         <p className="mt-5 text-center text-xs text-muted">
-          Free card from <Link href="/" className="font-semibold text-ink hover:underline">BoshUp!</Link> · <Link href="/privacy" className="hover:underline">Privacy</Link> · <Link href={`/report?b=${businessId}`} className="hover:underline">Report this business</Link>
+          Card from <Link href="/" className="font-semibold text-ink hover:underline">BoshUp!</Link> · <Link href="/privacy" className="hover:underline">Privacy</Link> · <Link href={`/report?b=${businessId}`} className="hover:underline">Report this business</Link>
         </p>
       </div>
     </main>

@@ -6,9 +6,12 @@ import { canAnswerCustomers, isSuspended } from "@/lib/plans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Business } from "@/lib/types";
 import { logoUrl } from "@/lib/whatsapp/branding";
-import { CARD_TOKEN_RE, cardEarned, type BusinessCard } from "./rules";
+import { CARD_TOKEN_RE, cardEarned, offerEnds, type BusinessCard } from "./rules";
 
 export const cardLink = (token: string) => `${env.appUrl().replace(/\/$/, "")}/c/${token}`;
+
+/** When the free card offer closes, from LAUNCH_DATE in Netlify. */
+export const cardOfferEnds = () => offerEnds(env.launchDate());
 
 const file = (path: string | null | undefined) => logoUrl({ logo_path: path });
 
@@ -23,7 +26,7 @@ export function cardPictures(card: Pick<BusinessCard, "picture" | "logo_path" | 
 /** True once the card is theirs. Writes it down the first time, so it stays theirs if they leave. */
 export async function unlockCard(card: BusinessCard, b: Business): Promise<boolean> {
   if (card.earned_at) return true;
-  if (!cardEarned(b)) return false;
+  if (!cardEarned(b, cardOfferEnds())) return false;
   const { error } = await createAdminClient().from("business_cards").update({ earned_at: new Date().toISOString() }).eq("business_id", b.id).is("earned_at", null);
   if (error) console.error("Marking the card as earned failed", b.id, error.message);
   return true;
